@@ -1,0 +1,233 @@
+---
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+import photo from '../assets/profile/photo.jpg';
+import { t, type Lang } from '../i18n/ui';
+import { contacts } from '../data/profile';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const s = t(lang);
+const words = s.headline.split(' ');
+---
+
+<section class="hero wrap" aria-labelledby="hero-title">
+  <div class="photo">
+    <Image
+      src={photo}
+      alt={s.name}
+      widths={[192, 400, 640, 800]}
+      sizes="(min-width: 900px) 380px, 96px"
+      format="webp"
+      loading="eager"
+      fetchpriority="high"
+    />
+  </div>
+  <div class="intro">
+  <p class="eyebrow role">{s.role}</p>
+  <h1 id="hero-title" class="title">
+    {
+      words.map((w, i) => (
+        <>
+          <span class="w" style={`--i:${i}`}>
+            {w}
+          </span>{' '}
+        </>
+      ))
+    }
+  </h1>
+  <p class="sub">{s.subhead}</p>
+  <div class="ctas">
+    <a class="btn btn-primary" href="#cases">
+      {s.ctaCases}
+      <Icon name="arrow" />
+    </a>
+    <a
+      class="btn btn-ghost"
+      href={contacts.telegram}
+      target="_blank"
+      rel="noopener"
+      data-track="telegram"
+    >
+      <Icon name="telegram" />
+      {s.ctaTelegram}
+    </a>
+  </div>
+  </div>
+
+  <ul class="facts" aria-label={s.factsTitle}>
+    {
+      s.facts.map((f) => (
+        <li class:list={['fact', f.key ? 'accent-tile' : 'card-surface']}>
+          <span class="fact-value">{f.value}</span>
+          <span class="fact-label">{f.label}</span>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .hero {
+    padding-top: clamp(3rem, 8vw, 6rem);
+    padding-bottom: clamp(2rem, 5vw, 3rem);
+    display: grid;
+    grid-template-areas: 'photo' 'intro' 'facts';
+  }
+  .intro {
+    grid-area: intro;
+    min-width: 0;
+  }
+  .facts {
+    grid-area: facts;
+  }
+  .photo {
+    grid-area: photo;
+    width: 96px;
+    height: 96px;
+    margin-bottom: 1.5rem;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--brand-50);
+    box-shadow:
+      0 0 0 4px #fff,
+      var(--shadow);
+  }
+  .photo :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 22%;
+  }
+  @media (min-width: 900px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr) clamp(260px, 27vw, 380px);
+      grid-template-areas: 'intro photo' 'facts facts';
+      column-gap: clamp(2rem, 5vw, 4.5rem);
+      align-items: center;
+    }
+    .photo {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      margin: 0;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+    }
+    .photo :global(img) {
+      object-position: 50% 30%;
+    }
+  }
+  .role {
+    margin-bottom: 1.25rem;
+  }
+  .title {
+    font-size: clamp(2.375rem, 6.6vw, 5.25rem);
+    font-weight: 300;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    max-width: 16ch;
+  }
+  :global(html[lang='ru']) .title {
+    max-width: 17ch;
+    font-size: clamp(2.125rem, 5.9vw, 4.75rem);
+  }
+  .sub {
+    margin-top: clamp(1.25rem, 3vw, 1.75rem);
+    max-width: 38rem;
+    font-size: clamp(1.0625rem, 1.7vw, 1.25rem);
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: clamp(1.75rem, 4vw, 2.5rem);
+  }
+  .facts {
+    list-style: none;
+    margin: clamp(3rem, 8vw, 5rem) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+  }
+  .fact {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    min-height: 9rem;
+    padding: 1.5rem 1.6rem;
+    border-radius: var(--radius);
+    container-type: inline-size;
+  }
+  .fact-value {
+    font-weight: 300;
+    font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .fact-label {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .accent-tile .fact-label {
+    color: #fff;
+  }
+  @media (min-width: 768px) {
+    .facts {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25rem;
+    }
+    .fact {
+      min-height: 11rem;
+    }
+  }
+
+  /* Выход первого экрана: слова поднимаются по очереди, всё укладывается в ~0.9 с */
+  @media (prefers-reduced-motion: no-preference) {
+    .w {
+      display: inline-block;
+      animation: rise 0.6s var(--ease) both;
+      animation-delay: calc(var(--i) * 35ms);
+    }
+    .photo,
+    .role,
+    .sub,
+    .ctas {
+      animation: fade 0.6s var(--ease) both;
+    }
+    .sub {
+      animation-delay: 180ms;
+    }
+    .ctas {
+      animation-delay: 260ms;
+    }
+    .fact {
+      animation: fade 0.6s var(--ease) both;
+      animation-delay: 320ms;
+    }
+    .fact:nth-child(2) {
+      animation-delay: 380ms;
+    }
+    .fact:nth-child(3) {
+      animation-delay: 440ms;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.35em);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+</style>

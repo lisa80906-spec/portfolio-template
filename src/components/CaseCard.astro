@@ -1,0 +1,407 @@
+---
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+import { t } from '../i18n/ui';
+import type { CaseEntry } from '../lib/cases';
+import { dominantColor } from '../lib/cover';
+
+import type { CardLayout } from '../lib/grid-layout';
+import type { Lang } from '../i18n/ui';
+
+interface Props {
+  entry: CaseEntry;
+  /** язык страницы (может отличаться от языка текста, если перевода нет) */
+  pageLang: Lang;
+  layout: CardLayout;
+}
+const { entry, pageLang, layout } = Astro.props;
+const { big, accent } = layout;
+const d = entry.data;
+const s = t(pageLang);
+const href = `/${pageLang}/cases/${entry.slug}/`;
+const vt = `case-${entry.slug}`;
+// Превью из поля cover_images: первая картинка — передняя.
+// Каждую обрезаем до 4:3 по полю focus и заливаем прозрачные края основным цветом картинки.
+const covers = await Promise.all(
+  d.cover_images.map(async (c) => ({ ...c, bg: await dominantColor(c.src) })),
+);
+---
+
+<a
+  class:list={['card', accent ? 'accent-tile' : 'card-surface', { big, accent, 'has-cover': !!d.cover, 'has-preview': covers.length > 0 }]}
+  href={href}
+  data-card
+  data-preview={covers.length > 0 ? '' : undefined}
+  data-directions={d.directions.join(' ')}
+  data-industry={d.industry}
+  data-span={layout.span}
+  data-rows={layout.rows}
+  style={`view-transition-name:${vt}`}
+  lang={entry.fallback ? entry.lang : undefined}
+>
+  {
+    d.cover && (
+      <div class="cover" style={`view-transition-name:${vt}-cover`}>
+        <Image
+          src={d.cover}
+          alt={d.cover_alt}
+          widths={[480, 800, 1200]}
+          sizes="(min-width: 768px) 50vw, 100vw"
+          format="avif"
+        />
+      </div>
+    )
+  }
+  <div class="body">
+    <div class="meta">
+      {d.icon && <Image class="icon" src={d.icon} alt="" width={48} height={48} densities={[1, 2]} format="webp" />}
+      <span class="tag" lang={pageLang}>{s.industries[d.industry]}</span>
+      {d.directions.map((x) => <span class="tag" lang={pageLang}>{s.directions[x]}</span>)}
+      {entry.fallback && <span class="tag" lang={pageLang} title={s.caseUi.fallbackNote}>{entry.lang.toUpperCase()}</span>}
+      {d.status === 'draft' && <span class="badge-draft">Draft</span>}
+    </div>
+    <div class="result">
+      <p class="metric" style={`view-transition-name:${vt}-metric`}>
+        {d.headline_metric.value}
+      </p>
+      <p class="metric-label">{d.headline_metric.label}</p>
+    </div>
+    {
+      covers.length > 0 && (
+        <div class="preview" data-count={covers.length} aria-hidden="true">
+          <div class="pile">
+            {covers.map((c, i) => (
+              <Image
+                class={`layer l${i + 1}`}
+                src={c.src}
+                alt=""
+                width={720}
+                height={540}
+                widths={[360, 720]}
+                sizes="(min-width: 640px) 360px, 300px"
+                fit="cover"
+                position={c.focus}
+                background={c.bg}
+                format="webp"
+                quality={72}
+                loading="lazy"
+                style={`object-position:${c.focus}`}
+              />
+            ))}
+          </div>
+        </div>
+      )
+    }
+    <div class="text">
+      <h3 class="title" style={`view-transition-name:${vt}-title`}>{d.title}</h3>
+      <p class="summary">{d.summary}</p>
+    </div>
+    <span class="go" aria-hidden="true"><Icon name="arrow" /></span>
+  </div>
+</a>
+
+<style>
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius);
+    text-decoration: none;
+    overflow: hidden;
+    transition:
+      box-shadow 0.25s var(--ease),
+      transform 0.25s var(--ease),
+      filter 0.25s var(--ease);
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+  }
+  .card.accent:hover {
+    box-shadow: 0 18px 38px rgba(70, 110, 145, 0.34);
+  }
+  .card:active {
+    transform: translateY(-1px) scale(0.995);
+  }
+  .cover {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--brand-50);
+  }
+  .cover :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s var(--ease);
+  }
+  .card:hover .cover :global(img) {
+    transform: scale(1.03);
+  }
+  .body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: clamp(1.4rem, 3vw, 2rem);
+    padding-right: calc(clamp(1.4rem, 3vw, 2rem) + 42px + 0.75rem);
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  }
+  .accent .tag {
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+  }
+  .metric {
+    font-weight: 300;
+    font-size: clamp(2.75rem, 5.5vw, 3.75rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    width: fit-content;
+  }
+  .metric-label {
+    margin-top: 0.6rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--ink-2);
+    max-width: 30ch;
+  }
+  .accent .metric-label,
+  .accent .summary {
+    color: #fff;
+  }
+  .accent .title {
+    color: #fff;
+  }
+  /* ---------- Превью картинок (cover_images) ----------
+     Карточка — контейнер по ширине, область превью — по ширине и высоте.
+     Превью растягивает карточку до нужной высоты, но не сжимает текст. */
+  .card {
+    container: card / inline-size;
+  }
+  .preview {
+    container: preview / size;
+    position: relative;
+    /* высота задаётся через flex-basis: от min-height контейнерные запросы видят 0 */
+    flex: 1 0 236px;
+    /* используем правый отступ: он нужен только стрелке внизу */
+    margin-right: calc(-42px - 0.75rem);
+  }
+  /* на узкой карточке (телефон) чуть выходим за поля, чтобы хватило ширины */
+  @container card (max-width: 439px) {
+    .preview {
+      margin-left: -8px;
+      margin-right: calc(-42px - 0.75rem - 8px);
+    }
+  }
+  /* на широкой карточке превью крупнее */
+  @container card (min-width: 640px) {
+    .preview {
+      flex-basis: 300px;
+    }
+  }
+  .has-preview .text {
+    margin-top: 0;
+  }
+  .pile {
+    position: absolute;
+    inset: 0;
+    margin: auto auto auto 0;
+  }
+  .layer {
+    position: absolute;
+    display: block;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid rgb(45 72 105 / 0.16);
+    box-shadow:
+      0 1px 2px rgb(45 72 105 / 0.08),
+      0 10px 26px rgb(45 72 105 / 0.14);
+    transition: transform 0.25s var(--ease);
+  }
+  .accent .layer {
+    border-color: rgb(255 255 255 / 0.45);
+    box-shadow: 0 12px 30px rgb(15 35 55 / 0.3);
+  }
+  /* глубина: сдвиг, размер и лёгкое затемнение, без прозрачности */
+  .l1 {
+    z-index: 3;
+  }
+  .l2 {
+    z-index: 2;
+    filter: brightness(0.9);
+  }
+  .l3 {
+    z-index: 1;
+    filter: brightness(0.8);
+  }
+
+  /* Телефон и узкие карточки: одна картинка 180–220 px высотой */
+  .pile {
+    width: 100cqw;
+    height: clamp(180px, 100cqh - 16px, 220px);
+  }
+  .l1 {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .l2,
+  .l3 {
+    display: none;
+  }
+
+  /* Средняя карточка: две картинки, вторая выглядывает сзади справа сверху */
+  @container card (min-width: 440px) {
+    .preview[data-count='2'] .pile,
+    .preview[data-count='3'] .pile {
+      --F: min(88cqw, (100cqh - 16px) / 0.84, 380px);
+      width: calc(var(--F) * 1.1);
+      height: calc(var(--F) * 0.84);
+    }
+    .preview[data-count='2'] .l1,
+    .preview[data-count='3'] .l1 {
+      inset: auto auto 0 0;
+      width: var(--F);
+      height: calc(var(--F) * 0.75);
+    }
+    .preview[data-count='2'] .l2,
+    .preview[data-count='3'] .l2 {
+      display: block;
+      top: 0;
+      right: 0;
+      width: calc(var(--F) * 0.9);
+      height: calc(var(--F) * 0.675);
+    }
+  }
+
+  /* Широкая карточка: до трёх картинок стопкой со сдвигом */
+  @container card (min-width: 640px) {
+    .preview[data-count='3'] .pile {
+      --F: min(100cqw / 1.12, (100cqh - 16px) / 0.87, 440px);
+      width: calc(var(--F) * 1.12);
+      height: calc(var(--F) * 0.87);
+    }
+    .preview[data-count='3'] .l1 {
+      inset: auto auto 0 0;
+      width: var(--F);
+      height: calc(var(--F) * 0.75);
+    }
+    .preview[data-count='3'] .l2 {
+      inset: auto auto calc(var(--F) * 0.12) calc(var(--F) * 0.14);
+      width: calc(var(--F) * 0.92);
+      height: calc(var(--F) * 0.69);
+    }
+    .preview[data-count='3'] .l3 {
+      display: block;
+      inset: auto auto calc(var(--F) * 0.24) calc(var(--F) * 0.28);
+      width: calc(var(--F) * 0.84);
+      height: calc(var(--F) * 0.63);
+    }
+  }
+
+  /* Широкая карточка с одной картинкой: кадр 4:3, а не узкая полоса во всю ширину */
+  @container card (min-width: 640px) {
+    .preview[data-count='1'] .pile {
+      --F: min(100cqw, (100cqh - 16px) / 0.75, 400px);
+      width: var(--F);
+      height: calc(var(--F) * 0.75);
+    }
+  }
+
+  /* Места меньше 280×220 — превью не показываем */
+  @container preview (max-width: 279px) or (max-height: 219px) {
+    .pile {
+      display: none;
+    }
+  }
+
+  /* При наведении слои слегка расходятся */
+  .card:hover .l1 {
+    transform: translate(-3px, 3px);
+  }
+  .card:hover .l2 {
+    transform: translate(4px, -4px);
+  }
+  .card:hover .l3 {
+    transform: translate(8px, -8px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .layer {
+      transition: none;
+    }
+    .card:hover .layer {
+      transform: none;
+    }
+  }
+
+  .text {
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
+  .title {
+    font-size: clamp(1.125rem, 1.8vw, 1.3125rem);
+    width: fit-content;
+  }
+  .summary {
+    margin-top: 0.4rem;
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .go {
+    position: absolute;
+    right: clamp(1.4rem, 3vw, 2rem);
+    bottom: clamp(1.4rem, 3vw, 2rem);
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--brand-50);
+    color: var(--brand-600);
+    transition:
+      background-color 0.25s var(--ease),
+      color 0.25s var(--ease),
+      transform 0.25s var(--ease);
+  }
+  .accent .go {
+    background: #fff;
+    color: #3f6f8f;
+  }
+  .go :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  .card:hover .go {
+    transform: translateX(4px);
+  }
+  .card:not(.accent):hover .go {
+    background: var(--brand-600);
+    color: #fff;
+  }
+
+  @media (min-width: 768px) {
+    .big .metric {
+      font-size: clamp(4rem, 8vw, 6.5rem);
+    }
+    .big .title {
+      font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+    }
+    .big .metric-label {
+      font-size: 1.0625rem;
+    }
+    .big .result {
+      margin-top: clamp(1.5rem, 4vw, 3rem);
+    }
+  }
+</style>

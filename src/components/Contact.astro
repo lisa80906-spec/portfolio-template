@@ -1,0 +1,162 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import Icon from './Icon.astro';
+import { t, type Lang } from '../i18n/ui';
+import { contacts, cvFiles } from '../data/profile';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const s = t(lang);
+// Кнопка CV появляется, только когда файл добавлен в public/cv/
+const cv = cvFiles[lang];
+const hasCv = fs.existsSync(path.join(process.cwd(), 'public', cv));
+---
+
+<section id="contact" class="section contact" aria-labelledby="contact-title">
+  <div class="wrap"><div class="panel">
+    <h2 id="contact-title" class="section-title">{s.contactTitle}</h2>
+    <p class="lead">{s.contactLead}</p>
+    <div class="buttons">
+      <a
+        class="btn btn-primary btn-lg"
+        href={contacts.telegram}
+        target="_blank"
+        rel="noopener"
+        data-track="telegram"
+      >
+        <Icon name="telegram" />
+        {s.ctaTelegram}
+      </a>
+      <div class="mail">
+        <a class="btn btn-ghost email" href={`mailto:${contacts.email}`} data-track="email">
+          <Icon name="mail" />
+          {contacts.email}
+        </a>
+        <button
+          class="btn btn-ghost copy"
+          type="button"
+          data-copy={contacts.email}
+          data-label={s.copy}
+          data-done={s.copied}
+          data-track="email-copy"
+        >
+          <span class="ic-copy"><Icon name="copy" /></span>
+          <span class="ic-done" hidden><Icon name="check" /></span>
+          <span class="copy-text">{s.copy}</span>
+        </button>
+      </div>
+      {
+        hasCv && (
+          <a class="btn btn-ghost" href={cv} download data-track="cv">
+            <Icon name="download" />
+            {s.cv}
+          </a>
+        )
+      }
+    </div>
+    <p class="status visually-hidden" role="status" aria-live="polite"></p>
+  </div></div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const value = btn.dataset.copy!;
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        document.body.append(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      const text = btn.querySelector('.copy-text')!;
+      const status = btn.closest('section')!.querySelector('.status')!;
+      btn.querySelector<HTMLElement>('.ic-copy')!.hidden = true;
+      btn.querySelector<HTMLElement>('.ic-done')!.hidden = false;
+      text.textContent = btn.dataset.done!;
+      status.textContent = btn.dataset.done!;
+      setTimeout(() => {
+        btn.querySelector<HTMLElement>('.ic-copy')!.hidden = false;
+        btn.querySelector<HTMLElement>('.ic-done')!.hidden = true;
+        text.textContent = btn.dataset.label!;
+        status.textContent = '';
+      }, 2000);
+    });
+  });
+</script>
+
+<style>
+  .contact {
+    padding-top: clamp(1rem, 3vw, 2rem);
+  }
+  .panel {
+    background: var(--grad-panel);
+    border-radius: var(--radius-lg);
+    padding: clamp(1.75rem, 5vw, 3.5rem);
+  }
+  .section-title {
+    margin-bottom: 1rem;
+  }
+  .lead {
+    font-size: clamp(1.125rem, 1.8vw, 1.3125rem);
+    color: var(--ink-2);
+    margin-bottom: clamp(1.75rem, 4vw, 2.5rem);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .btn-lg {
+    --h: 56px;
+    font-size: 0.875rem;
+    padding-inline: 1.75rem;
+  }
+  .mail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .mail .btn:first-child {
+    overflow-wrap: anywhere;
+  }
+  .copy {
+    padding-inline: 1.1rem;
+  }
+  .email {
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .copy span {
+    display: inline-flex;
+  }
+  .copy [hidden] {
+    display: none;
+  }
+  @media (max-width: 479px) {
+    .panel {
+      padding: 1.75rem 1.25rem;
+    }
+    .btn-lg {
+      white-space: nowrap;
+      padding-inline: 1rem;
+      letter-spacing: 0.06em;
+      font-size: 0.8125rem;
+    }
+    .buttons,
+    .mail {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

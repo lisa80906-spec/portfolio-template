@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import Hero from '../../components/Hero.astro';
+import CaseGrid from '../../components/CaseGrid.astro';
+import Help from '../../components/Help.astro';
+import Experience from '../../components/Experience.astro';
+import Contact from '../../components/Contact.astro';
+import { LANGS, t, otherLang, type Lang } from '../../i18n/ui';
+import { getCases } from '../../lib/cases';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Lang;
+const s = t(lang);
+const cases = await getCases(lang);
+---
+
+<Base lang={lang} title={`${s.name} — ${s.role}`} altHref={`/${otherLang(lang)}/`}>
+  <Hero lang={lang} />
+  <CaseGrid lang={lang} cases={cases} />
+  <Help lang={lang} />
+  <Experience lang={lang} />
+  <Contact lang={lang} />
+</Base>

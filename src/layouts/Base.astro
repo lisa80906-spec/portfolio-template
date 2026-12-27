@@ -1,0 +1,108 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  /** Адрес этой же страницы на другом языке */
+  altHref: string;
+}
+const { lang, title, altHref } = Astro.props;
+const s = t(lang);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f6f9fb" />
+    <title>{title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{s.skip}</a>
+    <Header lang={lang} altHref={altHref} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer lang={lang} />
+  </body>
+</html>
+
+<script>
+  // Статистика просмотров по персональной ссылке.
+  // Боты мессенджеров (Telegram, WhatsApp, LinkedIn) скрипты не выполняют и страницу не «видят»,
+  // поэтому просмотр засчитывается, только когда страница была видна не меньше 3 секунд.
+  // Никаких IP, отпечатков браузера и геолокации: только адрес страницы и случайный номер вкладки.
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const send = (data: Record<string, unknown>) => {
+    if (local) return;
+    const body = JSON.stringify({ ...data, path: location.pathname, sid });
+    if (!navigator.sendBeacon?.('/api/event', new Blob([body], { type: 'text/plain' }))) {
+      fetch('/api/event', { method: 'POST', body, keepalive: true }).catch(() => {});
+    }
+  };
+  let sid = sessionStorage.getItem('pf_sid') ?? '';
+  if (!/^[a-z0-9]{8,32}$/.test(sid)) {
+    sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('');
+    sessionStorage.setItem('pf_sid', sid);
+  }
+
+  let visibleMs = 0; // сколько страница была видна
+  let reportedMs = 0; // сколько уже отправлено
+  let since = document.visibilityState === 'visible' ? performance.now() : 0;
+  let viewed = false;
+  const total = () => visibleMs + (since ? performance.now() - since : 0);
+
+  const timer = setInterval(() => {
+    if (!viewed && total() >= 3000) {
+      viewed = true;
+      send({ type: 'view' });
+      clearInterval(timer);
+    }
+  }, 500);
+
+  const flush = () => {
+    if (since) {
+      visibleMs += performance.now() - since;
+      since = 0;
+    }
+    const delta = Math.round(visibleMs - reportedMs);
+    if (viewed && delta >= 1000) {
+      reportedMs = visibleMs;
+      send({ type: 'time', ms: delta });
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+    else since = performance.now();
+  });
+  addEventListener('pagehide', flush);
+
+  document.addEventListener('click', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-track]');
+    if (el) send({ type: 'click', target: el.dataset.track });
+  });
+</script>
+
+<style>
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -100px;
+    z-index: 100;
+    background: var(--brand-600);
+    color: #fff;
+    padding: 0.75rem 1.25rem;
+    border-radius: 999px;
+  }
+  .skip:focus {
+    top: 0.75rem;
+  }
+</style>

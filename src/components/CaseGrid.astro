@@ -1,0 +1,294 @@
+---
+import CaseCard from './CaseCard.astro';
+import { t, type Lang } from '../i18n/ui';
+import type { CaseEntry } from '../lib/cases';
+import { layoutFor } from '../lib/grid-layout';
+
+interface Props {
+  lang: Lang;
+  cases: CaseEntry[];
+}
+const { lang, cases } = Astro.props;
+const s = t(lang);
+const n = cases.length;
+const previews = cases.map((c) => c.data.cover_images.length > 0);
+
+// Фильтры показываются, только когда кейсов 4 и больше,
+// и только со значениями, по которым есть кейсы.
+const showFilters = n >= 4;
+const dirOrder = ['paid', 'launches', 'strategy', 'ai', 'vibecoding', 'analytics', 'content'] as const;
+const indOrder = ['healthcare', 'edtech', 'real-estate', 'media'] as const;
+const usedDirs = dirOrder.filter((d) => cases.some((c) => c.data.directions.includes(d)));
+const usedInds = indOrder.filter((i) => cases.some((c) => c.data.industry === i));
+const groups = [
+  { key: 'd', label: s.filters.direction, values: usedDirs.map((v) => ({ v, label: s.directions[v] })) },
+  { key: 'i', label: s.filters.industry, values: usedInds.map((v) => ({ v, label: s.industries[v] })) },
+].filter((g) => g.values.length > 1);
+---
+
+{
+  n > 0 && (
+    <section id="cases" class="section cases" aria-labelledby="cases-title">
+      <div class="wrap">
+        <h2 id="cases-title" class="section-title">
+          {s.casesTitle}
+        </h2>
+
+        {showFilters && groups.length > 0 && (
+          <div class="filters" data-filters>
+            {groups.map((g) => (
+              <div class="fgroup" role="group" aria-label={g.label}>
+                <span class="flabel" aria-hidden="true">
+                  {g.label}
+                </span>
+                <div class="pills">
+                  <button type="button" class="pill" data-group={g.key} data-value="" aria-pressed="true">
+                    {s.filters.all}
+                  </button>
+                  {g.values.map((x) => (
+                    <button type="button" class="pill" data-group={g.key} data-value={x.v} aria-pressed="false">
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <p class="visually-hidden" role="status" aria-live="polite" data-count-status />
+
+        <div class="grid" data-grid>
+          {cases.map((c, i) => (
+            <CaseCard entry={c} pageLang={lang} layout={layoutFor(previews, i)} />
+          ))}
+        </div>
+
+        <div class="empty card-surface" data-empty hidden>
+          <p>{s.filters.empty}</p>
+          <button type="button" class="btn btn-ghost btn-sm" data-reset>
+            {s.filters.reset}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+<script>
+  import { layoutFor } from '../lib/grid-layout';
+
+  const root = document.querySelector<HTMLElement>('[data-filters]');
+  const grid = document.querySelector<HTMLElement>('[data-grid]');
+  if (root && grid) {
+    const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
+    const pills = [...root.querySelectorAll<HTMLButtonElement>('.pill')];
+    const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+    const status = document.querySelector<HTMLElement>('[data-count-status]')!;
+    const isRu = document.documentElement.lang === 'ru';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const read = () => {
+      const p = new URLSearchParams(location.search);
+      return { d: p.get('d') ?? '', i: p.get('i') ?? '' };
+    };
+
+    const plural = (n: number) => {
+      if (!isRu) return `${n} ${n === 1 ? 'case' : 'cases'} shown`;
+      const a = n % 10, b = n % 100;
+      const w = a === 1 && b !== 11 ? 'кейс' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'кейса' : 'кейсов';
+      return `Показано: ${n} ${w}`;
+    };
+
+    const apply = (state: { d: string; i: string }, announce: boolean) => {
+      // неизвестные значения из адреса игнорируем
+      const known = (g: string, v: string) => pills.some((p) => p.dataset.group === g && p.dataset.value === v);
+      if (!known('d', state.d)) state.d = '';
+      if (!known('i', state.i)) state.i = '';
+
+      pills.forEach((p) => {
+        const on = (p.dataset.group === 'd' ? state.d : state.i) === p.dataset.value;
+        p.setAttribute('aria-pressed', String(on));
+      });
+      const visible = cards.filter((c) => {
+        const okD = !state.d || (c.dataset.directions ?? '').split(' ').includes(state.d);
+        const okI = !state.i || c.dataset.industry === state.i;
+        const show = okD && okI;
+        c.hidden = !show;
+        return show;
+      });
+      const previews = visible.map((c) => c.hasAttribute('data-preview'));
+      visible.forEach((c, idx) => {
+        const l = layoutFor(previews, idx);
+        c.dataset.span = String(l.span);
+        c.dataset.rows = String(l.rows);
+        c.classList.toggle('big', l.big);
+        c.classList.toggle('accent', l.accent);
+        c.classList.toggle('accent-tile', l.accent);
+        c.classList.toggle('card-surface', !l.accent);
+      });
+      empty.hidden = visible.length > 0;
+      if (announce) status.textContent = plural(visible.length);
+      // запоминаем выбор, чтобы ссылка «Все кейсы» на странице кейса вернула к нему
+      try {
+        sessionStorage.setItem('cases-filter', location.search);
+      } catch {}
+    };
+
+    const update = (state: { d: string; i: string }) => {
+      const p = new URLSearchParams();
+      if (state.d) p.set('d', state.d);
+      if (state.i) p.set('i', state.i);
+      const q = p.toString();
+      history.replaceState(null, '', `${location.pathname}${q ? '?' + q : ''}${location.hash}`);
+      const run = () => apply(state, true);
+      if (!reduce && 'startViewTransition' in document) {
+        (document as any).startViewTransition(run);
+      } else run();
+    };
+
+    pills.forEach((p) =>
+      p.addEventListener('click', () => {
+        const s = read();
+        const g = p.dataset.group as 'd' | 'i';
+        s[g] = p.dataset.value ?? '';
+        update(s);
+      }),
+    );
+    document.querySelector('[data-reset]')?.addEventListener('click', () => update({ d: '', i: '' }));
+
+    apply(read(), false);
+    // при возврате «назад» страница может восстановиться из кэша браузера
+    addEventListener('pageshow', () => apply(read(), false));
+  }
+</script>
+
+<style>
+  .cases {
+    padding-top: clamp(2.5rem, 6vw, 4rem);
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin: -0.5rem 0 1.75rem;
+  }
+  .fgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .flabel {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    width: fit-content;
+    max-width: 100%;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+  }
+  .pill {
+    min-height: 36px;
+    padding: 0 0.95rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .pill:hover {
+    background: #f1f6fa;
+    color: var(--brand-600);
+  }
+  .pill[aria-pressed='true'] {
+    background: var(--brand-50);
+    color: var(--brand-600);
+    box-shadow: inset 0 0 0 1px rgba(44, 120, 168, 0.25);
+  }
+  @media (max-width: 639px) {
+    .pills {
+      gap: 0.4rem;
+      padding: 0;
+      background: none;
+      border: 0;
+    }
+    .pill {
+      background: #fff;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+  }
+  .grid {
+    display: grid;
+    gap: 1rem;
+  }
+  .grid > :global([hidden]) {
+    display: none;
+  }
+  .empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+    color: var(--ink-2);
+  }
+  .empty[hidden] {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .grid {
+      gap: 1.25rem;
+    }
+  }
+  /* две колонки — только когда узкой карточке хватает места на текст и превью */
+  @media (min-width: 1024px) {
+    .grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .grid > :global(*) {
+      min-height: 22rem;
+    }
+    /* карточка без картинок не тянется вверх ради одинаковой высоты */
+    .grid > :global(:not([data-preview])) {
+      min-height: 0;
+    }
+    .grid > :global([data-span='5']) {
+      grid-column: span 5;
+    }
+    .grid > :global([data-span='6']) {
+      grid-column: span 6;
+    }
+    .grid > :global([data-span='7']) {
+      grid-column: span 7;
+    }
+    .grid > :global([data-span='12']) {
+      grid-column: 1 / -1;
+    }
+    .grid > :global([data-rows='2']) {
+      grid-row: span 2;
+    }
+  }
+  @media (max-width: 1023px) {
+    .grid > :global(*) {
+      min-height: 0;
+    }
+  }
+</style>

@@ -1,0 +1,318 @@
+---
+import Icon from './Icon.astro';
+import { t, type Lang } from '../i18n/ui';
+import { mainJobs, parallelJobs } from '../data/profile';
+import { getCases } from '../lib/cases';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const s = t(lang);
+
+type Job = (typeof mainJobs)[number];
+function period(r: Job['roles'][number]) {
+  const end = r.end ? r.end[lang] : s.present;
+  if (!r.start) return `${s.until} ${end}`;
+  return `${r.start[lang]} – ${end}`;
+}
+
+// **цифры** → <strong>; остальной текст экранируем
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const rich = (x: string) => esc(x).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+// Ссылки только на опубликованные кейсы (черновики пропускаем даже в режиме предпросмотра)
+const published = new Map(
+  (await getCases(lang)).filter((c) => c.data.status === 'published').map((c) => [c.slug, c]),
+);
+function caseLinks(j: Job) {
+  const found = (j.cases ?? []).flatMap((slug) => {
+    const c = published.get(slug);
+    return c ? [{ href: `/${lang}/cases/${slug}/`, name: c.data.title.split(':')[0].trim() }] : [];
+  });
+  return found.map((c) => ({
+    href: c.href,
+    label: found.length > 1 ? `${s.viewCase}: ${c.name}` : s.viewCase,
+  }));
+}
+
+const groups = [
+  { title: null, jobs: mainJobs },
+  { title: s.parallelTitle, jobs: parallelJobs },
+];
+---
+
+<section id="experience" class="section exp" aria-labelledby="exp-title">
+  <div class="wrap">
+    <h2 id="exp-title" class="section-title">{s.experienceTitle}</h2>
+    {
+      groups.map((g) => (
+        <div class="group card-surface">
+          {g.title && <h3 class="group-title">{g.title}</h3>}
+          {g.jobs.map((j) => {
+            const links = caseLinks(j);
+            return (
+              <details class="job" open={j.open}>
+                <summary class="head">
+                  <span class="who">
+                    <span class="company">
+                      {j.company[lang]}
+                      {j.note && <span class="note">{j.note[lang]}</span>}
+                    </span>
+                    <span class="roles">
+                      {j.roles.map((r) => (
+                        <span class="role">
+                          <span class="r-title">{r.title[lang]}</span>
+                          <span class="r-period">{period(r)}</span>
+                        </span>
+                      ))}
+                    </span>
+                    <span class="result" set:html={rich(j.summary[lang])} />
+                  </span>
+                  <span class="toggle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <path d="M5 12h14" />
+                      <path class="v" d="M12 5v14" />
+                    </svg>
+                  </span>
+                </summary>
+                <div class="body">
+                  <ul class="points">
+                    {j.points[lang].map((p) => (
+                      <li set:html={rich(p)} />
+                    ))}
+                  </ul>
+                  {links.length > 0 && (
+                    <div class="cases">
+                      {links.map((l) => (
+                        <a class="case-link" href={l.href}>
+                          {l.label}
+                          <Icon name="arrow" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .exp {
+    padding-top: clamp(1rem, 3vw, 2rem);
+  }
+  .group {
+    padding: 0.25rem clamp(1.25rem, 3vw, 2rem);
+  }
+  .group + .group {
+    margin-top: 1.25rem;
+  }
+  .group-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--brand-600);
+    padding-top: 1.4rem;
+    padding-bottom: 0.25rem;
+  }
+  .job + .job {
+    border-top: 1px solid var(--line-2);
+  }
+
+  /* Строка, по которой раскрывается место работы */
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-block: 1.5rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 12px;
+  }
+  .head::-webkit-details-marker {
+    display: none;
+  }
+  .head:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 4px;
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .company {
+    font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+  }
+  .note {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--ink-2);
+  }
+  .roles {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .role {
+    display: flex;
+    flex-direction: column;
+  }
+  .r-title {
+    font-weight: 600;
+  }
+  .r-period {
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+  }
+  .result {
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+  }
+  .result :global(strong) {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .toggle {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--brand-50);
+    color: var(--brand-600);
+    transition:
+      background-color 0.2s var(--ease),
+      color 0.2s var(--ease);
+  }
+  .toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+  .toggle .v {
+    transform-origin: center;
+    transition: transform 0.25s var(--ease);
+  }
+  .job[open] .toggle .v {
+    transform: scaleY(0);
+  }
+  .head:hover .toggle {
+    background: var(--brand-600);
+    color: #fff;
+  }
+
+  /* Раскрытая часть */
+  .body {
+    padding-bottom: 1.5rem;
+  }
+  .points {
+    margin: 0;
+    padding-left: 1.15rem;
+    display: grid;
+    gap: 0.55rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .points li::marker {
+    color: var(--brand-600);
+  }
+  .points :global(strong) {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .cases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.1rem;
+  }
+  .case-link {
+    display: inline;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--brand-600);
+    text-decoration: none;
+  }
+  .case-link :global(svg) {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-left: 0.35rem;
+    vertical-align: -0.2em;
+    transition: transform 0.2s var(--ease);
+  }
+  .case-link:hover {
+    color: var(--ink);
+  }
+  .case-link:hover :global(svg) {
+    transform: translateX(3px);
+  }
+
+  /* Плавное раскрытие без JavaScript (браузеры без поддержки просто раскрывают сразу) */
+  .job {
+    interpolate-size: allow-keywords;
+  }
+  .job::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.25s var(--ease),
+      content-visibility 0.25s allow-discrete;
+  }
+  .job[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .job::details-content,
+    .toggle .v {
+      transition: none;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .who {
+      grid-template-columns: 5fr 7fr;
+      column-gap: 2rem;
+      align-items: start;
+    }
+    .company {
+      grid-row: span 2;
+    }
+    .roles,
+    .result {
+      grid-column: 2;
+    }
+    .body {
+      /* раскрытая часть встаёт под должностями, во вторую колонку */
+      margin-left: calc((100% - 40px - 1rem - 2rem) * 5 / 12 + 2rem);
+      margin-right: calc(40px + 1rem);
+    }
+  }
+  @media (min-width: 1100px) {
+    .role {
+      flex-direction: row;
+      justify-content: space-between;
+      gap: 2rem;
+    }
+    .r-period {
+      white-space: nowrap;
+    }
+  }
+</style>

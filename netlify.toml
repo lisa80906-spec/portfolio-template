@@ -1,0 +1,16 @@
+# Настройки Netlify. Сборка запускается на компьютере владелицы (npm run deploy:preview),
+# на сервер уходит готовая папка dist и функция проверки доступа.
+[build]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/edge-functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+  ASTRO_TELEMETRY_DISABLED = "1"
+
+# Запасной запрет индексации на случай, если заголовок не добавит функция доступа
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"

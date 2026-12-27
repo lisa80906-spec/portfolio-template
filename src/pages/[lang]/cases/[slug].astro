@@ -1,0 +1,754 @@
+---
+import { Image, getImage } from 'astro:assets';
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import { t, otherLang, type Lang } from '../../../i18n/ui';
+import { contacts } from '../../../data/profile';
+import { getAllCasePaths, STAR_SECTIONS, type CaseEntry } from '../../../lib/cases';
+
+export async function getStaticPaths() {
+  return getAllCasePaths();
+}
+
+interface Props {
+  entry: CaseEntry;
+  next?: CaseEntry;
+}
+const { entry, next } = Astro.props;
+const lang = Astro.params.lang as Lang;
+const s = t(lang);
+const ui = s.caseUi;
+const d = entry.data;
+const contentLang = entry.lang; // язык текста кейса
+const vt = `case-${entry.slug}`;
+
+// Текст кейса делится на разделы по заголовкам «## …»
+const html = entry.rendered?.html ?? '';
+const strip = (x: string) => x.replace(/<[^>]+>/g, '').trim();
+const sections = html
+  .split(/(?=<h2[\s>])/)
+  .map((part) => {
+    const m = part.match(/^<h2[^>]*>([\s\S]*?)<\/h2>/);
+    return m ? { title: strip(m[1]), html: part.slice(m[0].length).trim() } : { title: '', html: part.trim() };
+  })
+  .filter((x) => strip(x.html).length > 0); // пустые разделы не выводятся
+
+const lessonsTitle = STAR_SECTIONS[contentLang].lessons;
+const mainSections = sections.filter((x) => x.title !== lessonsTitle);
+const lessons = sections.find((x) => x.title === lessonsTitle);
+
+const metrics = d.metrics.filter((m) => m.value.trim() && m.label.trim()).slice(0, 3);
+
+// Есть ли у картинки прозрачность: такие показываем без рамки и подложки
+async function hasAlpha(src: ImageMetadata): Promise<boolean> {
+  const file = (src as ImageMetadata & { fsPath?: string }).fsPath;
+  if (!file) return false;
+  try {
+    const sharp = (await import('sharp')).default;
+    return !!(await sharp(file).metadata()).hasAlpha;
+  } catch {
+    return false;
+  }
+}
+
+const gallery = await Promise.all(
+  d.gallery.map(async (g) => ({
+    ...g,
+    full: (await getImage({ src: g.src, width: Math.min(g.src.width, 1800), format: 'webp' })).src,
+    alpha: await hasAlpha(g.src),
+  })),
+);
+
+// Кто во всю ширину: если у картинок задано wide — по нему, иначе при нечётном числе — первая
+const explicitWide = gallery.some((g) => g.wide !== undefined);
+const isWide = (g: (typeof gallery)[number], i: number) =>
+  explicitWide ? g.wide === true : gallery.length % 2 === 1 && i === 0;
+
+const metaTags = [s.industries[d.industry], ...d.directions.map((x) => s.directions[x])];
+const altHref = `/${otherLang(lang)}/cases/${entry.slug}/`;
+const nextHref = next ? `/${lang}/cases/${next.slug}/` : null;
+---
+
+<Base lang={lang} title={`${d.title} — ${s.name}`} altHref={altHref}>
+  <article class="case" lang={entry.fallback ? contentLang : undefined}>
+    <div class="wrap">
+      <nav class="crumbs" aria-label={ui.back} lang={lang}>
+        <a class="back" href={`/${lang}/#cases`} data-back>
+          <span class="back-ico" aria-hidden="true"><Icon name="arrow" /></span>
+          {ui.back}
+        </a>
+      </nav>
+
+      {
+        entry.fallback && (
+          <p class="lang-note" lang={lang}>
+            {ui.fallbackNote}
+          </p>
+        )
+      }
+
+      <header class="head">
+        <div class="head-text">
+          {d.icon && <Image class="icon" src={d.icon} alt="" width={72} height={72} densities={[1, 2]} format="webp" loading="eager" />}
+          <div class="tags" lang={lang}>
+            {metaTags.map((x) => <span class="tag">{x}</span>)}
+            {d.status === 'draft' && <span class="badge-draft">Draft</span>}
+          </div>
+          <h1 class="title" style={`view-transition-name:${vt}-title`}>{d.title}</h1>
+          <dl class="facts">
+            {
+              d.period && (
+                <div>
+                  <dt lang={lang}>{ui.period}</dt>
+                  <dd>{d.period}</dd>
+                </div>
+              )
+            }
+            {
+              d.role && (
+                <div>
+                  <dt lang={lang}>{ui.role}</dt>
+                  <dd>{d.role}</dd>
+                </div>
+              )
+            }
+          </dl>
+        </div>
+        <div class="head-side">
+          <div class="headline accent-tile" style={`view-transition-name:${vt}`}>
+            <p class="h-value" style={`view-transition-name:${vt}-metric`}>{d.headline_metric.value}</p>
+            <p class="h-label">{d.headline_metric.label}</p>
+          </div>
+          {
+            d.links.length > 0 && (
+              <div class="links">
+                {d.links.map((l) => (
+                  <a class="btn btn-ghost link-btn" href={l.url} target="_blank" rel="noopener" data-track="case-link">
+                    {l.label}
+                    <Icon name="external" />
+                  </a>
+                ))}
+              </div>
+            )
+          }
+        </div>
+      </header>
+
+      {
+        d.cover && (
+          <div class="cover">
+            <Image
+              src={d.cover}
+              alt={d.cover_alt}
+              widths={[640, 1024, 1600]}
+              sizes="(min-width: 1280px) 1200px, 100vw"
+              format="avif"
+              loading="eager"
+            />
+          </div>
+        )
+      }
+
+      {
+        metrics.length > 0 && (
+          <section class="metrics" aria-label={ui.metrics} style={`--n:${metrics.length}`}>
+            {metrics.map((m) => (
+              <div class="metric card-surface">
+                <p class="m-value">{m.value}</p>
+                <p class="m-label">{m.label}</p>
+                {(m.compared_to || m.period) && (
+                  <p class="m-ctx">
+                    {[m.compared_to, m.period].filter(Boolean).map((x) => (
+                      <span>{x}</span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            ))}
+          </section>
+        )
+      }
+      {d.nda_note && <p class="nda">{d.nda_note}</p>}
+
+      <div class="star">
+        {
+          mainSections.map((sec, i) => (
+            <section class="block card-surface">
+              {sec.title && (
+                <h2 class="b-title">
+                  <span class="b-num" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  {sec.title}
+                </h2>
+              )}
+              <div class="prose" set:html={sec.html} />
+            </section>
+          ))
+        }
+
+        {
+          gallery.length > 0 && (
+            <section class="block card-surface gallery-block">
+              <h2 class="b-title" lang={lang}>
+                {ui.materials}
+              </h2>
+              <div class="gallery">
+                {gallery.map((g, i) => (
+                  <figure class:list={['shot', { wide: isWide(g, i) }]}>
+                    <button
+                      type="button"
+                      class:list={['shot-btn', { alpha: g.alpha }]}
+                      data-full={g.full}
+                      data-alt={g.alt}
+                      data-caption={g.caption}
+                      aria-label={`${ui.enlarge}: ${g.alt}`}
+                    >
+                      <Image src={g.src} alt={g.alt} widths={[480, 800, 1200, 1600]} sizes="(min-width: 900px) 720px, 100vw" format="webp" />
+                    </button>
+                    {g.caption && <figcaption>{g.caption}</figcaption>}
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {
+          lessons && (
+            <section class="block lessons">
+              <h2 class="b-title">{lessons.title}</h2>
+              <div class="prose" set:html={lessons.html} />
+            </section>
+          )
+        }
+      </div>
+
+      <section class:list={['bottom', { 'has-next': !!next }]} lang={lang}>
+        <div class="cta">
+          <h2 class="cta-title">{ui.ctaTitle}</h2>
+          <p class="cta-text">{ui.ctaText}</p>
+          <div class="cta-buttons">
+            <a class="btn btn-primary" href={contacts.telegram} target="_blank" rel="noopener" data-track="telegram">
+              <Icon name="telegram" />
+              {s.ctaTelegram}
+            </a>
+            <a class="btn btn-ghost email" href={`mailto:${contacts.email}`} data-track="email">
+              <Icon name="mail" />
+              {contacts.email}
+            </a>
+          </div>
+        </div>
+        {
+          next && nextHref && (
+            <a class="next card-surface" href={nextHref} lang={next.fallback ? next.lang : undefined}>
+              <span class="next-label" lang={lang}>
+                {ui.next}
+              </span>
+              <span class="next-value">{next.data.headline_metric.value}</span>
+              <span class="next-title">{next.data.title}</span>
+              <span class="next-go" aria-hidden="true">
+                <Icon name="arrow" />
+              </span>
+            </a>
+          )
+        }
+      </section>
+    </div>
+  </article>
+
+  {
+    gallery.length > 0 && (
+      <dialog class="lightbox" data-lightbox aria-label={ui.materials}>
+        <button type="button" class="lb-close" data-close aria-label={ui.close}>
+          ×
+        </button>
+        <figure>
+          <img src="" alt="" data-img />
+          <figcaption data-cap />
+        </figure>
+      </dialog>
+    )
+  }
+</Base>
+
+<script>
+  // «Все кейсы» возвращает к главной с теми же фильтрами
+  const back = document.querySelector<HTMLAnchorElement>('[data-back]');
+  try {
+    const q = sessionStorage.getItem('cases-filter');
+    if (back && q) back.href = back.pathname + q + '#cases';
+  } catch {}
+
+  // Увеличение скриншотов по клику
+  const dlg = document.querySelector<HTMLDialogElement>('[data-lightbox]');
+  if (dlg) {
+    const img = dlg.querySelector<HTMLImageElement>('[data-img]')!;
+    const cap = dlg.querySelector<HTMLElement>('[data-cap]')!;
+    document.querySelectorAll<HTMLButtonElement>('.shot-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        img.src = b.dataset.full!;
+        img.alt = b.dataset.alt ?? '';
+        cap.textContent = b.dataset.caption ?? '';
+        cap.hidden = !b.dataset.caption;
+        dlg.showModal();
+      }),
+    );
+    dlg.querySelector('[data-close]')!.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  }
+</script>
+
+<style>
+  .case {
+    padding-top: clamp(1.5rem, 4vw, 2.5rem);
+  }
+  .crumbs {
+    margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--brand-600);
+    text-decoration: none;
+  }
+  .back-ico {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--brand-50);
+    transition: transform 0.2s var(--ease);
+  }
+  .back-ico :global(svg) {
+    width: 16px;
+    height: 16px;
+    transform: rotate(180deg);
+  }
+  .back:hover .back-ico {
+    transform: translateX(-3px);
+  }
+  .lang-note {
+    display: inline-block;
+    margin-bottom: 1.5rem;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    background: #e6f2fb;
+    color: #285f8f;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  /* Верх страницы */
+  .head {
+    display: grid;
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+  .icon {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 1.25rem;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: var(--shadow);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 1.25rem;
+  }
+  .title {
+    font-size: clamp(2rem, 4.6vw, 3.5rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    max-width: 20ch;
+    width: fit-content;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2.5rem;
+    margin: 1.75rem 0 0;
+  }
+  .facts dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .facts dd {
+    margin: 0.2rem 0 0;
+    font-weight: 600;
+  }
+  .headline {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-height: 12rem;
+    padding: clamp(1.5rem, 3vw, 2.25rem);
+    border-radius: var(--radius);
+  }
+  .h-value {
+    font-weight: 300;
+    font-size: clamp(3.5rem, 8vw, 6rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    width: fit-content;
+  }
+  .h-label {
+    font-size: 1rem;
+    font-weight: 500;
+    max-width: 32ch;
+  }
+  .head-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .headline {
+    flex: 1;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .link-btn {
+    flex: 1 1 auto;
+    /* длинная подпись может переноситься: даём строкам воздух */
+    padding-block: 0.7rem;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+  }
+  @media (min-width: 900px) {
+    .head {
+      grid-template-columns: 7fr 5fr;
+      gap: 2.5rem;
+    }
+    .head-text {
+      padding-block: 0.5rem;
+    }
+    .headline {
+      min-height: 16rem;
+    }
+  }
+
+  .cover {
+    margin-top: clamp(1.5rem, 4vw, 2.5rem);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .cover :global(img) {
+    width: 100%;
+  }
+
+  /* Показатели */
+  .metrics {
+    display: grid;
+    gap: 1rem;
+    margin-top: clamp(1.5rem, 4vw, 2.5rem);
+  }
+  .metric {
+    padding: 1.5rem 1.6rem;
+  }
+  .m-value {
+    font-weight: 300;
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .m-label {
+    margin-top: 0.4rem;
+    font-weight: 600;
+  }
+  .m-ctx {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+    display: grid;
+  }
+  @media (min-width: 768px) {
+    .metrics {
+      grid-template-columns: repeat(var(--n), 1fr);
+      gap: 1.25rem;
+    }
+  }
+  .nda {
+    margin-top: 0.9rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  /* STAR-разделы */
+  .star {
+    display: grid;
+    gap: 1rem;
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+  }
+  .block {
+    padding: clamp(1.5rem, 3.5vw, 2.5rem);
+    display: grid;
+    gap: 1rem;
+  }
+  .b-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+  }
+  .b-num {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--brand-600);
+  }
+  @media (min-width: 900px) {
+    .block {
+      grid-template-columns: 4fr 8fr;
+      gap: 2.5rem;
+    }
+    .b-title {
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+  }
+  .prose {
+    max-width: 68ch;
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+  .prose :global(p + p),
+  .prose :global(p + ul),
+  .prose :global(p + ol),
+  .prose :global(ul + p),
+  .prose :global(ol + p) {
+    margin-top: 0.9rem;
+  }
+  .prose :global(ul),
+  .prose :global(ol) {
+    margin: 0.5rem 0 0;
+    padding-left: 1.35rem;
+  }
+  .prose :global(li + li) {
+    margin-top: 0.4rem;
+  }
+  .prose :global(li::marker) {
+    color: var(--brand-600);
+    font-weight: 700;
+  }
+  .prose :global(strong) {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .prose :global(a) {
+    color: var(--brand-600);
+    text-underline-offset: 3px;
+  }
+  .lessons {
+    background: var(--grad-panel);
+    border-radius: var(--radius);
+  }
+
+  /* Материалы */
+  .gallery {
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 640px) {
+    .gallery {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    /* во всю ширину: wide в файле кейса, иначе первый при нечётном числе */
+    .gallery > .shot.wide {
+      grid-column: 1 / -1;
+    }
+  }
+  .shot {
+    margin: 0;
+  }
+  .shot-btn {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--brand-50);
+    cursor: zoom-in;
+  }
+  .shot-btn.alpha {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  /* тень повторяет контур картинки, чтобы белые края не терялись на белом */
+  .shot-btn.alpha :global(img) {
+    filter: drop-shadow(0 1px 1px rgb(45 72 105 / 0.14)) drop-shadow(0 8px 22px rgb(45 72 105 / 0.12));
+  }
+  .shot-btn :global(img) {
+    width: 100%;
+    transition: transform 0.4s var(--ease);
+  }
+  .shot-btn:hover :global(img) {
+    transform: scale(1.02);
+  }
+  .shot figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  .lightbox {
+    max-width: min(1400px, 94vw);
+    max-height: 94vh;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    overflow: auto;
+  }
+  .lightbox::backdrop {
+    background: rgba(24, 33, 61, 0.6);
+  }
+  .lightbox figure {
+    margin: 0;
+  }
+  .lightbox img {
+    max-height: 86vh;
+    width: auto;
+    margin-inline: auto;
+  }
+  .lightbox figcaption {
+    padding: 0.75rem 1.25rem 1rem;
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .lb-close {
+    position: sticky;
+    top: 0.5rem;
+    float: right;
+    margin: 0.5rem 0.5rem -3rem 0;
+    z-index: 1;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: var(--shadow);
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* Низ страницы */
+  .bottom {
+    display: grid;
+    gap: 1rem;
+    margin-top: clamp(2.5rem, 6vw, 4rem);
+    padding-bottom: clamp(2rem, 6vw, 4rem);
+  }
+  .cta {
+    background: var(--grad-panel);
+    border-radius: var(--radius-lg);
+    padding: clamp(1.75rem, 4vw, 2.75rem);
+  }
+  .cta-title {
+    font-size: clamp(1.5rem, 3vw, 2.125rem);
+  }
+  .cta-text {
+    margin-top: 0.5rem;
+    color: var(--ink-2);
+  }
+  .cta-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .email {
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 0.9375rem;
+  }
+  .next {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: clamp(1.5rem, 3vw, 2rem);
+    padding-right: 4.5rem;
+    text-decoration: none;
+    transition:
+      transform 0.25s var(--ease),
+      box-shadow 0.25s var(--ease);
+  }
+  .next:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+  }
+  .next-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--brand-600);
+  }
+  .next-value {
+    margin-top: auto;
+    padding-top: 1rem;
+    font-weight: 300;
+    font-size: clamp(2.25rem, 4vw, 3rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .next-title {
+    font-weight: 600;
+    font-size: 1.0625rem;
+  }
+  .next-go {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--brand-50);
+    color: var(--brand-600);
+    transition: transform 0.25s var(--ease);
+  }
+  .next-go :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  .next:hover .next-go {
+    transform: translateX(4px);
+  }
+  @media (min-width: 900px) {
+    .bottom.has-next {
+      grid-template-columns: 8fr 4fr;
+      gap: 1.25rem;
+    }
+  }
+  @media (max-width: 479px) {
+    .cta-buttons {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

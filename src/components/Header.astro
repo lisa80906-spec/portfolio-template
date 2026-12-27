@@ -1,0 +1,196 @@
+---
+import Icon from './Icon.astro';
+import { t, otherLang, type Lang } from '../i18n/ui';
+import { contacts } from '../data/profile';
+
+interface Props {
+  lang: Lang;
+  altHref: string;
+}
+const { lang, altHref } = Astro.props;
+const s = t(lang);
+const home = `/${lang}/`;
+---
+
+<header class="header">
+  <div class="wrap bar">
+    <a class="logo" href={home}>{s.name}</a>
+    <nav class="nav" aria-label={lang === 'en' ? 'Main' : 'Основное меню'}>
+      <a href={`${home}#cases`}>{s.nav.cases}</a>
+      <a href={`${home}#experience`}>{s.nav.experience}</a>
+      <a href={`${home}#contact`}>{s.nav.contact}</a>
+    </nav>
+    <div class="actions">
+      <div class="lang" role="group" aria-label={lang === 'en' ? 'Language' : 'Язык'}>
+        <span class="lang-current" aria-current="true">{lang.toUpperCase()}</span>
+        <a
+          class="lang-other"
+          href={altHref}
+          hreflang={otherLang(lang)}
+          lang={otherLang(lang)}
+          data-lang-switch
+          title={s.langSwitch}
+          >{otherLang(lang).toUpperCase()}<span class="visually-hidden"> — {s.langSwitch}</span></a
+        >
+      </div>
+      <a
+        class="btn btn-primary btn-sm tg"
+        href={contacts.telegram}
+        target="_blank"
+        rel="noopener"
+        data-track="telegram"
+      >
+        <Icon name="telegram" />
+        <span class="tg-text">{s.telegram}</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Переключатель языка сохраняет фильтры и якорь текущей страницы
+  document.querySelectorAll<HTMLAnchorElement>('[data-lang-switch]').forEach((a) => {
+    a.addEventListener('click', () => {
+      const url = new URL(a.href);
+      url.search = location.search;
+      url.hash = location.hash;
+      a.href = url.toString();
+    });
+  });
+</script>
+
+<style>
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgb(255 255 255 / 0.86);
+    backdrop-filter: saturate(180%) blur(14px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid #edf1f5;
+    view-transition-name: site-header;
+  }
+  .bar {
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .logo {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #5f6672;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .nav {
+    display: none;
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+  .nav a {
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--ink-2);
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .nav a:hover {
+    background: var(--brand-50);
+    color: var(--brand-600);
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+  .lang {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .lang > * {
+    display: grid;
+    place-items: center;
+    min-width: 38px;
+    height: 32px;
+    padding-inline: 0.5rem;
+    border-radius: 999px;
+  }
+  .lang-current {
+    background: var(--brand-50);
+    color: var(--brand-600);
+  }
+  .lang-other {
+    text-decoration: none;
+    color: var(--ink-2);
+    transition:
+      color 0.15s,
+      background 0.15s;
+  }
+  .lang-other:hover {
+    color: var(--brand-600);
+    background: #f1f6fa;
+  }
+  .tg-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .tg {
+    padding-inline: 0.75rem;
+  }
+  @media (max-width: 400px) {
+    .bar {
+      gap: 0.75rem;
+    }
+    .actions {
+      gap: 0.5rem;
+    }
+    .logo {
+      font-size: 0.6875rem;
+      letter-spacing: 0.14em;
+    }
+    .lang > * {
+      min-width: 32px;
+      padding-inline: 0.3rem;
+    }
+  }
+  @media (min-width: 480px) {
+    .tg-text {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip: auto;
+    }
+    .tg {
+      padding-inline: 1.1rem;
+    }
+  }
+  @media (min-width: 900px) {
+    .nav {
+      display: flex;
+    }
+    .actions {
+      margin-left: 0.75rem;
+    }
+  }
+</style>

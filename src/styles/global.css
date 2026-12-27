@@ -1,0 +1,276 @@
+@import '@fontsource-variable/manrope';
+
+/* ==========================================================================
+   Стиль сайта:
+   почти белый фон с мягкими голубыми пятнами, тонкие крупные заголовки,
+   дымчато-голубой акцент, кнопки-капсулы капсом, белые карточки с большим скруглением.
+   Тёмные оттенки градиента подобраны так, чтобы белый текст проходил контраст WCAG AA.
+   ========================================================================== */
+:root {
+  --bg: #f6f9fb;
+  --card: #ffffff;
+  --ink: #2d3a4b;
+  --ink-2: #546478;
+  --brand: #3d8fc0;
+  --brand-600: #2c78a8;
+  --brand-50: #edf4f9;
+  --teal: #1fcdb8;
+  --line: #e7edf3;
+  --line-2: #eef2f6;
+
+  --grad: linear-gradient(110deg, #4f7394 0%, #3f7898 100%);
+  --grad-panel: linear-gradient(120deg, #e4edf4 0%, #cfdfeb 100%);
+  --shadow: 0 1px 2px rgba(45, 72, 105, 0.03), 0 10px 30px rgba(45, 72, 105, 0.05);
+  --shadow-hover: 0 2px 4px rgba(45, 72, 105, 0.05), 0 16px 36px rgba(45, 72, 105, 0.09);
+  --shadow-accent: 0 14px 30px rgba(70, 110, 145, 0.28);
+
+  --font: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --wrap: 1200px;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --section: clamp(3.5rem, 8vw, 6rem);
+  --radius: 20px;
+  --radius-lg: 24px;
+  --header-h: 64px;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  position: relative;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* мягкие голубые и бирюзовые пятна на фоне, как в дашборде */
+body::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1400px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 520px at 105% -10%, rgba(156, 195, 220, 0.32), transparent 60%),
+    radial-gradient(700px 380px at 20% -15%, rgba(47, 127, 230, 0.06), transparent 60%),
+    radial-gradient(900px 480px at 10% 85%, rgba(31, 205, 184, 0.07), transparent 60%);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font);
+  color: var(--ink);
+  line-height: 1.12;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+h1,
+h2 {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand-600);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgba(61, 143, 192, 0.2);
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  padding-block: var(--section);
+}
+
+.section-title {
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+  margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand-600);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Белая карточка */
+.card-surface {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* Фирменный приём: ключевая цифра на дымчатой плашке (как первая плашка KPI в дашборде) */
+.accent-tile {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: var(--shadow-accent);
+}
+
+/* Метка-«таблетка» */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: #eef3f7;
+  color: #4d6782;
+  white-space: nowrap;
+}
+
+/* Кнопки: капсулы, капсом с разрядкой */
+.btn {
+  --h: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: var(--h);
+  padding: 0 1.6rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    filter 0.2s var(--ease),
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease),
+    transform 0.15s var(--ease);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn svg {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+.btn-primary {
+  background: var(--grad);
+  color: #fff;
+  border: 0;
+  box-shadow: 0 6px 16px rgba(70, 110, 145, 0.25);
+}
+.btn-primary:hover {
+  filter: brightness(0.94);
+  box-shadow: 0 8px 20px rgba(70, 110, 145, 0.32);
+}
+.btn-ghost {
+  background: #fff;
+  border-color: var(--brand-600);
+  color: var(--brand-600);
+}
+.btn-ghost:hover {
+  background: var(--brand-50);
+}
+.btn-sm {
+  --h: 40px;
+  padding: 0 1.1rem;
+  font-size: 0.75rem;
+}
+
+.badge-draft {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #fdf1e4;
+  color: #8f4a12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  @view-transition {
+    navigation: none;
+  }
+}

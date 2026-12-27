@@ -1,0 +1,90 @@
+---
+import Icon from './Icon.astro';
+import { t, type Lang } from '../i18n/ui';
+interface Props {
+  lang: Lang;
+}
+const s = t(Astro.props.lang);
+const icons = ['target', 'megaphone', 'chart', 'bot'] as const;
+---
+
+<section class="section help" aria-labelledby="help-title">
+  <div class="wrap">
+    <h2 id="help-title" class="section-title">{s.helpTitle}</h2>
+    <ul class="list">
+      {
+        s.help.map((h, i) => (
+          <li class="item card-surface">
+            <span class="ico">
+              <Icon name={icons[i]} />
+            </span>
+            <h3 class="item-title">{h.title}</h3>
+            <p class="item-text">{h.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .help {
+    padding-top: clamp(1rem, 3vw, 2rem);
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+  }
+  .item {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    column-gap: 1rem;
+    row-gap: 0.35rem;
+    align-content: start;
+    padding: 1.4rem;
+  }
+  .ico {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--brand-50);
+    color: var(--brand-600);
+  }
+  .ico :global(svg) {
+    width: 22px;
+    height: 22px;
+  }
+  .item-title {
+    font-size: 1.125rem;
+  }
+  .item-text {
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+  }
+  @media (min-width: 640px) {
+    .item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 1.6rem 1.6rem 1.75rem;
+    }
+    .ico {
+      margin-bottom: 1rem;
+    }
+    .list {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+  }
+  @media (min-width: 1100px) {
+    .list {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>

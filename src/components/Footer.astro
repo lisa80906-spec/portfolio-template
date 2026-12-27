@@ -1,0 +1,28 @@
+---
+import { t, type Lang } from '../i18n/ui';
+interface Props {
+  lang: Lang;
+}
+const s = t(Astro.props.lang);
+---
+
+<footer class="footer">
+  <div class="wrap row">
+    <span>© {new Date().getFullYear()} {s.name}</span>
+    <span>{s.footerTracking}</span>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    padding-block: 2rem 2.5rem;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+  }
+</style>
